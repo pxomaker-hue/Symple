@@ -42,21 +42,42 @@ function pairName(id) {
 const baseName = (s) => s.split(/[\\/]/).filter(Boolean).pop() || s;
 
 // ---------------------------------------------------------------- rendu
+function cardControl(el) {
+  const card = el.closest(".card");
+  if (!card) return null;
+  const attr = el.hasAttribute("data-act") ? "data-act" : "data-folder";
+  return el.hasAttribute(attr)
+    ? `.card[data-id="${CSS.escape(card.dataset.id)}"] [${attr}="${CSS.escape(el.getAttribute(attr))}"]`
+    : null;
+}
+
+function showCardDialog(dialog, trigger = document.activeElement) {
+  const selector = cardControl(trigger);
+  if (selector) {
+    dialog.addEventListener("close", () => {
+      if (!trigger.isConnected && !$("dialog[open]")) {
+        ($(selector) || $("#btn-add")).focus();
+      }
+    }, { once: true });
+  }
+  dialog.showModal();
+}
+
 function renderPairs() {
   const root = $("#pairs");
+  const focused = cardControl(document.activeElement);
   if (!S.pairs.length) {
-    root.innerHTML = `<div class="empty"><div class="big">⇄</div><h2>${t("emptyTitle")}</h2>
-      <p>${t("emptyText")}</p>
-      <button class="btn primary" id="btn-first-pair">${t("emptyBtn")}</button></div>`;
+    root.innerHTML = `<div class="empty"><h3>${t("emptyTitle")}</h3><p>${t("emptyText")}</p></div>`;
   } else {
     root.innerHTML = S.pairs.map(cardHtml).join("");
   }
+  if (focused) ($(focused, root) || $("#btn-add")).focus({ preventScroll: true });
   const st = Object.values(S.statuses);
   const syncing = st.filter((s) => s.state === "syncing").length;
   const errors = st.filter((s) => s.state === "error").length;
-  $("#summary").textContent = !S.pairs.length
-    ? t("tagline")
-    : t("summary", S.pairs.length, syncing ? t("nSyncing", syncing) : errors ? t("nErrors", errors) : t("allUpToDate"));
+  const summary = $("#summary");
+  summary.hidden = !S.pairs.length;
+  summary.textContent = t("summary", S.pairs.length, syncing ? t("nSyncing", syncing) : errors ? t("nErrors", errors) : t("allUpToDate"));
 }
 
 function progressHtml(id) {
@@ -65,7 +86,7 @@ function progressHtml(id) {
   const p = pr.p;
   const pct = p.total_bytes ? (p.done_bytes / p.total_bytes) * 100 : (p.done_files / p.total_files) * 100;
   const eta = pr.speed > 0 ? duration((p.total_bytes - p.done_bytes) / pr.speed) : "";
-  return `<div class="progress"><div class="bar"><span style="width:${Math.min(100, pct).toFixed(1)}%"></span></div>
+  return `<div class="progress"><div class="bar" aria-hidden="true"><span style="width:${Math.min(100, pct).toFixed(1)}%"></span></div>
     <div class="progress-text">${esc(t("progress", p.done_files, p.total_files, size(pr.speed || 0), eta))}</div></div>`;
 }
 
@@ -82,9 +103,9 @@ function cardHtml(p, i) {
     </div>
     ${st.error ? `<p class="error-text">${esc(st.error)}</p>` : ""}
     <div class="paths">
-      <div class="path" data-open="${esc(p.left)}" title="${esc(p.left)}"><b>A</b>&lrm;${esc(p.left)}&lrm;</div>
+      <button class="path" data-folder="left" data-open="${esc(p.left)}" title="${esc(p.left)}"><b>A</b><span dir="rtl">&lrm;${esc(p.left)}&lrm;</span></button>
       <div class="arrow">${mirror ? "→" : "⇄"}</div>
-      <div class="path" data-open="${esc(p.right)}" title="${esc(p.right)}"><b>B</b>&lrm;${esc(p.right)}&lrm;</div>
+      <button class="path" data-folder="right" data-open="${esc(p.right)}" title="${esc(p.right)}"><b>B</b><span dir="rtl">&lrm;${esc(p.right)}&lrm;</span></button>
     </div>
     ${st.state === "syncing" ? progressHtml(p.id) : ""}
     <div class="chips">
@@ -93,18 +114,22 @@ function cardHtml(p, i) {
       ${p.propagate_deletes ? `<span class="chip hot">${t("deletesChip")}</span>` : ""}
       ${p.versions ? `<span class="chip hot">${t("versionsChip", p.versions)}</span>` : ""}
       ${mirror ? "" : `<span class="chip">${t("c_" + p.conflict)}</span>`}
-      ${conflicts ? `<span class="chip alert" data-act="conflicts">${t("nConflicts", conflicts)}</span>` : ""}
+      ${conflicts ? `<button class="chip alert" data-act="conflicts">${t("nConflicts", conflicts)}</button>` : ""}
     </div>
     <div class="card-foot">
       <span class="stats">${t("files", st.files ?? 0)} · ${ago(st.last_sync)}</span>
       <span class="tools">
-        <button class="btn ghost" data-act="sync" title="${t("syncNow")}" ${paused ? "disabled" : ""}>⟳</button>
-        <button class="btn ghost" data-act="pause" title="${paused ? t("resume") : t("pause")}">${paused ? "▶" : "⏸"}</button>
-        <button class="btn ghost" data-act="edit" title="${t("edit")}">✎</button>
-        <button class="btn ghost" data-act="delete" title="${t("deletePair")}">✕</button>
+        ${cardButton("sync", t("syncNow"), "⟳", p, paused)}
+        ${cardButton("pause", paused ? t("resume") : t("pause"), paused ? "▶" : "⏸", p)}
+        ${cardButton("edit", t("edit"), "✎", p)}
+        ${cardButton("delete", t("deletePair"), "✕", p)}
       </span>
     </div>
   </article>`;
+}
+
+function cardButton(action, label, glyph, pair, disabled = false) {
+  return `<button class="btn ghost" data-act="${action}" title="${esc(label)}" aria-label="${esc(`${label} · ${pair.name || t("unnamed")}`)}"${disabled ? " disabled" : ""}>${glyph}</button>`;
 }
 
 function logHtml(l) {
@@ -134,21 +159,16 @@ function toast(msg) {
 
 // ---------------------------------------------------------- éditeur paire
 const form = $("#form-pair");
-function segValue(name) {
-  return $(`.segmented[data-name=${name}] .on`, form)?.dataset.value;
+function renderDirection() {
+  const mirror = form.mode.value === "mirror";
+  $("#dir-arrow").textContent = mirror ? "→" : "⇄";
+  $("#conflict-field").hidden = mirror;
 }
-function setSeg(name, v) {
-  form.querySelectorAll(`.segmented[data-name=${name}] button`).forEach((b) => b.classList.toggle("on", b.dataset.value === v));
-  if (name === "mode") {
-    $("#dir-arrow").textContent = v === "mirror" ? "↓" : "⇅";
-    $("#conflict-field").style.display = v === "mirror" ? "none" : "";
-  }
-}
-form.querySelectorAll(".segmented button").forEach((b) =>
-  b.addEventListener("click", () => setSeg(b.parentElement.dataset.name, b.dataset.value)),
-);
+form.addEventListener("change", (e) => {
+  if (e.target.name === "mode") renderDirection();
+});
 
-function openEditor(p) {
+function openEditor(p, trigger) {
   editing = p || null;
   const d = p || {
     name: "", left: "", right: "", mode: "bidirectional", conflict: "newest_with_backup",
@@ -165,10 +185,11 @@ function openEditor(p) {
   form.versions.value = d.versions || 0;
   form.max_delete_pct.value = d.max_delete_pct ?? 50;
   form.purge_days.value = d.purge_days ?? 30;
-  setSeg("mode", d.mode);
-  setSeg("conflict", d.conflict);
+  form.mode.value = d.mode;
+  form.conflict.value = d.conflict;
+  renderDirection();
   $("#pair-error").textContent = "";
-  $("#dlg-pair").showModal();
+  showCardDialog($("#dlg-pair"), trigger);
 }
 
 form.querySelectorAll("[data-pick]").forEach((b) =>
@@ -191,8 +212,8 @@ function pairFromForm() {
     name: form.name.value.trim(),
     left: form.left.value.trim(),
     right: form.right.value.trim(),
-    mode: segValue("mode"),
-    conflict: segValue("conflict"),
+    mode: form.mode.value,
+    conflict: form.conflict.value,
     propagate_deletes: form.propagate_deletes.checked,
     download_online_only: form.download_online_only.checked,
     excludes: form.excludes.value.split("\n").map((s) => s.trim()).filter(Boolean),
@@ -292,6 +313,9 @@ $("#preview-dirs").addEventListener("click", async (e) => {
   }
 });
 $("#btn-preview-back").onclick = () => $("#dlg-preview").close();
+$("#dlg-preview").addEventListener("close", () => {
+  if ($("#dlg-pair").open && !$("#dlg-pair").contains(document.activeElement)) $("#btn-save-pair").focus();
+});
 $("#btn-preview-go").onclick = async () => {
   $("#dlg-preview").close();
   if (pendingPair && (await savePair(pendingPair))) pendingPair = null;
@@ -300,7 +324,6 @@ $("#btn-preview-go").onclick = async () => {
 // -------------------------------------------------------- actions cartes
 $("#pairs").addEventListener("click", async (e) => {
   // Pas d'onclick inline : la CSP de Tauri les bloque.
-  if (e.target.closest("#btn-first-pair")) return openEditor();
   const open = e.target.closest("[data-open]");
   if (open) return invoke("open_folder", { path: open.dataset.open }).catch(toast);
   const btn = e.target.closest("[data-act]");
@@ -318,7 +341,7 @@ $("#pairs").addEventListener("click", async (e) => {
       renderPairs();
       break;
     case "edit":
-      openEditor(p);
+      openEditor(p, btn);
       break;
     case "delete":
       if (confirm(t("confirmDelete", p.name))) {
@@ -329,7 +352,7 @@ $("#pairs").addEventListener("click", async (e) => {
       }
       break;
     case "conflicts":
-      showConflict();
+      showConflict(btn);
       break;
   }
 });
@@ -340,7 +363,7 @@ function metaHtml(m, newer) {
   const d = new Date(m.mtime).toLocaleString(t("locale"), { dateStyle: "medium", timeStyle: "medium" });
   return `${d}<br>${size(m.size)}${newer ? ` · <span class="newer">${t("newer")}</span>` : ""}`;
 }
-function showConflict() {
+function showConflict(trigger) {
   const dlg = $("#dlg-conflict");
   current = S.conflicts[0];
   if (!current) return dlg.open && dlg.close();
@@ -352,7 +375,7 @@ function showConflict() {
   $("#conflict-left-meta").innerHTML = metaHtml(current.left, leftNewer);
   $("#conflict-right-meta").innerHTML = metaHtml(current.right, !leftNewer);
   $("#conflict-count").textContent = S.conflicts.length > 1 ? t("pendingConflicts", S.conflicts.length) : "";
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) showCardDialog(dlg, trigger);
 }
 $("#dlg-conflict").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-choice]");

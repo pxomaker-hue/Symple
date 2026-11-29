@@ -8,83 +8,94 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <div class="logo">⇄</div>
-      <div>
-        <h1>Symple</h1>
-        <p class="subtitle" id="summary"></p>
+    <div class="masthead">
+      <div class="masthead-content">
+        <div class="brand">
+          <span class="logo" aria-hidden="true">⇄</span>
+          <h1 aria-label="Symple">Sym<span>ple</span></h1>
+        </div>
+        <p class="subtitle" data-i18n="tagline"></p>
+        <div class="actions">
+          <button class="btn primary burst" id="btn-add" data-i18n="newPair"></button>
+          <button class="btn ghost" id="btn-sync-all" data-i18n="syncAll"></button>
+        </div>
       </div>
-    </div>
-    <div class="actions">
-      <button class="btn ghost" id="btn-sync-all" data-i18n="syncAll"></button>
-      <button class="btn icon ghost" id="btn-settings" data-i18n-title="settings">⚙</button>
-      <button class="btn primary" id="btn-add" data-i18n="newPair"></button>
+      <div class="sync-art" aria-hidden="true">
+        <span class="art-folder art-folder-a"></span>
+        <span class="art-folder art-folder-b"></span>
+        <span class="art-flow">⇄</span>
+      </div>
+      <button class="btn ghost settings-button" id="btn-settings"><span aria-hidden="true">⚙</span> <span data-i18n="settings"></span></button>
     </div>
   </header>
 
   <div class="update-banner" id="update-banner" hidden>
     <span id="update-text"></span>
     <button class="btn tiny primary" id="btn-update" data-i18n="download"></button>
-    <button class="btn tiny ghost" id="btn-update-close">✕</button>
+    <button class="btn tiny ghost" id="btn-update-close" data-i18n-title="closeUpdate">✕</button>
   </div>
 
   <main class="layout">
-    <section class="pairs" id="pairs"></section>
-    <aside class="activity">
+    <section class="pairs-panel" aria-labelledby="pairs-title">
+      <div class="section-head">
+        <h2 id="pairs-title" data-i18n="pairsTitle"></h2>
+        <p class="status-bubble" id="summary" hidden></p>
+      </div>
+      <div class="pairs" id="pairs"></div>
+    </section>
+    <aside class="activity" aria-labelledby="activity-title">
       <div class="activity-head">
-        <h2 data-i18n="activity"></h2>
+        <h2 id="activity-title" data-i18n="activity"></h2>
         <button class="btn tiny ghost" id="btn-clear-log" data-i18n="clear"></button>
       </div>
-      <ul id="log"></ul>
+      <ul id="log" aria-labelledby="activity-title"></ul>
     </aside>
   </main>
 
   <!-- Éditeur de paire -->
-  <dialog id="dlg-pair" class="modal">
+  <dialog id="dlg-pair" class="modal" aria-labelledby="pair-title">
     <form id="form-pair" method="dialog">
       <h2 id="pair-title"></h2>
       <label class="field">
         <span data-i18n="name"></span>
-        <input name="name" data-i18n-ph="namePh" />
+        <input name="name" data-i18n-ph="namePh" autofocus />
       </label>
       <div class="folders">
-        <label class="field">
-          <span data-i18n="folderA"></span>
-          <div class="picker"><input name="left" data-i18n-ph="folderAPh" required /><button type="button" class="btn ghost" data-pick="left" data-i18n="browse"></button></div>
-        </label>
-        <div class="dir-arrow" id="dir-arrow">⇄</div>
-        <label class="field">
-          <span data-i18n="folderB"></span>
-          <div class="picker"><input name="right" data-i18n-ph="folderBPh" required /><button type="button" class="btn ghost" data-pick="right" data-i18n="browse"></button></div>
-        </label>
-      </div>
-
-      <div class="field">
-        <span data-i18n="direction"></span>
-        <div class="segmented" data-name="mode">
-          <button type="button" data-value="bidirectional" data-i18n="modeBidir"></button>
-          <button type="button" data-value="mirror" data-i18n="modeMirror"></button>
+        <div class="field">
+          <label for="folder-a"><span data-i18n="folderA"></span> <span aria-hidden="true">*</span></label>
+          <div class="picker"><input id="folder-a" name="left" data-i18n-ph="folderAPh" required /><button type="button" class="btn ghost" data-pick="left" data-i18n="browse" data-i18n-label="browseA"></button></div>
+        </div>
+        <div class="dir-arrow" id="dir-arrow" aria-hidden="true">⇄</div>
+        <div class="field">
+          <label for="folder-b"><span data-i18n="folderB"></span> <span aria-hidden="true">*</span></label>
+          <div class="picker"><input id="folder-b" name="right" data-i18n-ph="folderBPh" required /><button type="button" class="btn ghost" data-pick="right" data-i18n="browse" data-i18n-label="browseB"></button></div>
         </div>
       </div>
 
-      <div class="field" id="conflict-field">
-        <span data-i18n="conflictLabel"></span>
-        <div class="segmented" data-name="conflict">
-          <button type="button" data-value="ask" data-i18n="cAsk"></button>
-          <button type="button" data-value="newest_with_backup" data-i18n="cBackup"></button>
-          <button type="button" data-value="newest" data-i18n="cNewest"></button>
+      <fieldset class="field">
+        <legend data-i18n="direction"></legend>
+        <div class="segmented">
+          <label><input type="radio" name="mode" value="bidirectional" /><span data-i18n="modeBidir"></span></label>
+          <label><input type="radio" name="mode" value="mirror" /><span data-i18n="modeMirror"></span></label>
         </div>
-      </div>
+      </fieldset>
+
+      <fieldset class="field" id="conflict-field">
+        <legend data-i18n="conflictLabel"></legend>
+        <div class="segmented">
+          <label><input type="radio" name="conflict" value="ask" /><span data-i18n="cAsk"></span></label>
+          <label><input type="radio" name="conflict" value="newest_with_backup" /><span data-i18n="cBackup"></span></label>
+          <label><input type="radio" name="conflict" value="newest" /><span data-i18n="cNewest"></span></label>
+        </div>
+      </fieldset>
 
       <label class="switch">
         <input type="checkbox" name="propagate_deletes" />
-        <span class="track"></span>
         <span><span data-i18n="syncDeletes"></span> <small data-i18n="syncDeletesHint"></small></span>
       </label>
 
       <label class="switch">
         <input type="checkbox" name="download_online_only" />
-        <span class="track"></span>
         <span><span data-i18n="downloadOnline"></span> <small data-i18n="downloadOnlineHint"></small></span>
       </label>
 
@@ -112,7 +123,7 @@
         </label>
       </details>
 
-      <p class="form-error" id="pair-error"></p>
+      <p class="form-error" id="pair-error" role="alert"></p>
       <div class="modal-actions">
         <button type="button" class="btn ghost" data-close data-i18n="cancel"></button>
         <button type="submit" class="btn primary" id="btn-save-pair" data-i18n="save"></button>
@@ -121,22 +132,22 @@
   </dialog>
 
   <!-- Aperçu de la première synchro -->
-  <dialog id="dlg-preview" class="modal">
-    <h2 data-i18n="previewTitle"></h2>
+  <dialog id="dlg-preview" class="modal" aria-labelledby="preview-title">
+    <h2 id="preview-title" data-i18n="previewTitle"></h2>
     <p class="muted" data-i18n="previewIntro"></p>
     <div class="preview-stats" id="preview-stats"></div>
     <div class="preview-dirs" id="preview-dirs"></div>
     <p class="preview-note" id="preview-online"></p>
     <ul class="preview-list" id="preview-list"></ul>
     <div class="modal-actions">
-      <button class="btn ghost" id="btn-preview-back" data-i18n="back"></button>
+      <button class="btn ghost" id="btn-preview-back" data-i18n="back" autofocus></button>
       <button class="btn primary" id="btn-preview-go" data-i18n="startSync"></button>
     </div>
   </dialog>
 
   <!-- Conflit -->
-  <dialog id="dlg-conflict" class="modal conflict">
-    <h2 data-i18n="conflictTitle"></h2>
+  <dialog id="dlg-conflict" class="modal conflict" aria-labelledby="conflict-title">
+    <h2 id="conflict-title" data-i18n="conflictTitle"></h2>
     <p class="muted" data-i18n="conflictIntro"></p>
     <p class="conflict-file" id="conflict-file"></p>
     <div class="versions">
@@ -153,17 +164,17 @@
     </div>
     <div class="modal-actions">
       <span class="muted" id="conflict-count"></span>
-      <button class="btn ghost" data-choice="later" data-i18n="later"></button>
+      <button class="btn ghost" data-choice="later" data-i18n="later" autofocus></button>
       <button class="btn primary" data-choice="keep_both" data-i18n="keepBoth"></button>
     </div>
   </dialog>
 
   <!-- Paramètres -->
-  <dialog id="dlg-settings" class="modal small">
-    <h2 data-i18n="settings"></h2>
-    <label class="switch"><input type="checkbox" id="set-autostart" /><span class="track"></span><span data-i18n="setAutostart"></span></label>
-    <label class="switch"><input type="checkbox" id="set-minimized" /><span class="track"></span><span data-i18n="setMinimized"></span></label>
-    <label class="switch"><input type="checkbox" id="set-updates" /><span class="track"></span><span data-i18n="setUpdates"></span></label>
+  <dialog id="dlg-settings" class="modal small" aria-labelledby="settings-title">
+    <h2 id="settings-title" data-i18n="settings"></h2>
+    <label class="switch"><input type="checkbox" id="set-autostart" /><span data-i18n="setAutostart"></span></label>
+    <label class="switch"><input type="checkbox" id="set-minimized" /><span data-i18n="setMinimized"></span></label>
+    <label class="switch"><input type="checkbox" id="set-updates" /><span data-i18n="setUpdates"></span></label>
     <label class="field inline">
       <span data-i18n="language"></span>
       <select id="set-language">
@@ -177,7 +188,7 @@
     <div class="modal-actions"><button class="btn primary" data-close data-i18n="close"></button></div>
   </dialog>
 
-  <div id="toast"></div>
+  <div id="toast" role="status"></div>
   <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
