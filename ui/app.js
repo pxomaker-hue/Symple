@@ -556,7 +556,7 @@ async function mockInvoke(cmd) {
     start_minimized: false,
     language: new URLSearchParams(location.search).get("lang") || "auto",
     check_updates: true,
-    version: "0.2.0",
+    version: "0.2.3",
     default_excludes: ["*.tmp", "Thumbs.db"],
   };
 }
